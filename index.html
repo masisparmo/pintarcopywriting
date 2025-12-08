@@ -606,6 +606,17 @@
 
         // --- COPY GENERATION LOGIC ---
 
+        const PLATFORM_LIMITS = {
+            "instagram": "Maksimal 2200 karakter. Disarankan 100-300 kata agar menarik.",
+            "tiktok": "Sangat singkat, padat, dan catchy. Maksimal 150 kata.",
+            "facebook": "Sekitar 100-300 kata. Cukup panjang untuk bercerita tapi tidak membosankan.",
+            "marketplace": "Deskriptif dan lengkap (200-500 kata). Jelaskan spesifikasi dengan detail.",
+            "whatsapp": "Maksimal 1000 karakter. Format broadcast yang nyaman dibaca sekilas.",
+            "landingpage": "Fokus pada Headline pendek (max 10 kata), Subheadline, dan Poin-poin manfaat.",
+            "twitter": "SANGAT PENTING: Maksimal 280 karakter (wajib). Jangan lebih!",
+            "email": "Subjek menarik. Isi surat sekitar 200-400 kata yang personal dan persuasif."
+        };
+
         async function generateAICopy() {
             const productName = document.getElementById('productName').value;
             const benefits = document.getElementById('benefits').value;
@@ -621,20 +632,27 @@
             updateUI(true);
 
             // Construct prompt, include image if available for better context
+            const limitInstruction = PLATFORM_LIMITS[platform] || "Sesuaikan panjang teks dengan standar platform ini.";
+
             let contentParts = [
                 { text: `
                     Bertindaklah sebagai Copywriter Profesional. Buat konten promosi untuk ${platform}.
-                    Produk: ${productName}
-                    Keunggulan: ${benefits}
-                    Audiens: ${audience}
-                    Tone: ${tone}
                     
-                    Instruksi:
+                    BATASAN KHUSUS (STRICT):
+                    ${limitInstruction}
+
+                    Detail Produk:
+                    - Nama: ${productName}
+                    - Keunggulan: ${benefits}
+                    - Target Audiens: ${audience}
+                    - Gaya Bahasa (Tone): ${tone}
+
+                    Instruksi Tambahan:
                     1. Bahasa Indonesia natural & persuasif.
-                    2. Gunakan emoji relevan.
-                    3. Sertakan CTA kuat.
-                    4. Akhiri dengan hashtag.
-                    5. Tanpa teks pembuka (langsung ke konten).
+                    2. Gunakan emoji yang relevan.
+                    3. Sertakan Call to Action (CTA) yang kuat.
+                    4. Akhiri dengan hashtag yang relevan.
+                    5. JANGAN berikan teks pembuka atau pengantar (langsung output copywriting).
                 `}
             ];
 
