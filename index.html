@@ -242,6 +242,8 @@
                                     <option value="instagram">Instagram (Caption)</option>
                                     <option value="tiktok">TikTok (Script/Caption)</option>
                                     <option value="facebook">Facebook (Post)</option>
+                                    <option value="facebook_ads">Facebook Ads</option>
+                                    <option value="google_ads">Google Ads</option>
                                     <option value="marketplace">Marketplace (Deskripsi)</option>
                                     <option value="whatsapp">WhatsApp (Broadcast)</option>
                                     <option value="landingpage">Landing Page (Headline)</option>
@@ -631,7 +633,9 @@
             "whatsapp": "Maksimal 1000 karakter. Format broadcast yang nyaman dibaca sekilas.",
             "landingpage": "Fokus pada Headline pendek (max 10 kata), Subheadline, dan Poin-poin manfaat.",
             "twitter": "SANGAT PENTING: Maksimal 280 karakter (wajib). Jangan lebih!",
-            "email": "Subjek menarik. Isi surat sekitar 200-400 kata yang personal dan persuasif."
+            "email": "Subjek menarik. Isi surat sekitar 200-400 kata yang personal dan persuasif.",
+            "google_ads": "Format RSA (Responsive Search Ads). Wajib pisahkan output menjadi: \n- 3-5 Headline (Max 30 karakter/headline)\n- 2-3 Description (Max 90 karakter/desc). \nJangan melebihi batas karakter Google Ads!",
+            "facebook_ads": "Format Iklan FB Lengkap. Wajib pisahkan output menjadi: \n- Primary Text (Max 125 karakter, hook kuat)\n- Headline (Max 40 karakter)\n- Description (Max 30 karakter). \nSesuaikan dengan aturan Meta Ads."
         };
 
         async function generateAICopy() {
