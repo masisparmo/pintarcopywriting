@@ -154,6 +154,9 @@
                     <h1 class="text-xl font-bold text-gray-900 dark:text-white">PINTAR PROMOSI</h1>
                 </div>
                 <div class="flex items-center space-x-3">
+                    <button id="historyBtn" onclick="openHistoryModal()" class="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition focus:outline-none" title="Riwayat">
+                        <i class="fa-solid fa-history"></i>
+                    </button>
                     <button id="settingsBtn" class="p-2 rounded-lg bg-gray-100 dark:bg-gray-700 text-gray-500 dark:text-gray-300 hover:text-blue-600 dark:hover:text-blue-400 transition focus:outline-none" title="Pengaturan API">
                         <i class="fa-solid fa-cog"></i>
                     </button>
@@ -301,6 +304,9 @@
                             <button onclick="copyText()" class="text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-md transition flex items-center gap-1" title="Salin Teks">
                                 <i class="fa-regular fa-copy"></i> SALIN
                             </button>
+                            <button onclick="saveToDB()" class="text-sm bg-blue-100 dark:bg-blue-900/50 hover:bg-blue-200 dark:hover:bg-blue-800 text-blue-700 dark:text-blue-300 px-3 py-1.5 rounded-md transition flex items-center gap-1" title="Simpan ke Riwayat">
+                                <i class="fa-regular fa-save"></i> SIMPAN
+                            </button>
                         </div>
                     </div>
 
@@ -402,6 +408,53 @@
             <div class="flex justify-end gap-2">
                 <button id="closeModalBtn" class="px-4 py-2 text-gray-500 hover:text-gray-700 dark:text-gray-400 dark:hover:text-gray-200 transition text-sm">TUTUP</button>
                 <button onclick="saveApiKey()" class="px-6 py-2 bg-blue-600 hover:bg-blue-700 text-white rounded-lg transition font-medium text-sm shadow-md">SIMPAN & MULAI</button>
+            </div>
+        </div>
+    </div>
+
+    <!-- History Modal -->
+    <div id="historyModal" class="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-50 hidden opacity-0 transition-opacity duration-300">
+        <div class="bg-white dark:bg-gray-800 rounded-2xl shadow-2xl p-6 w-full max-w-2xl transform scale-95 transition-transform duration-300 relative max-h-[90vh] flex flex-col">
+            <div class="flex justify-between items-center mb-4">
+                <h3 class="text-xl font-bold text-gray-900 dark:text-white flex items-center">
+                    <i class="fa-solid fa-history text-purple-500 mr-2"></i> Riwayat Tersimpan
+                </h3>
+                <button onclick="toggleHistoryModal(false)" class="text-gray-400 hover:text-gray-600 dark:text-gray-500 dark:hover:text-gray-300 transition">
+                    <i class="fa-solid fa-times text-xl"></i>
+                </button>
+            </div>
+
+            <div class="flex gap-2 mb-4">
+                 <button onclick="document.getElementById('importInput').click()" class="text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-lg transition flex items-center gap-1">
+                    <i class="fa-solid fa-file-import"></i> Import
+                </button>
+                <input type="file" id="importInput" accept=".ppro" class="hidden" onchange="importData(this)">
+
+                <button onclick="exportSelected()" class="text-sm bg-green-100 dark:bg-green-900/50 hover:bg-green-200 dark:hover:bg-green-800 text-green-700 dark:text-green-300 px-3 py-1.5 rounded-lg transition flex items-center gap-1">
+                    <i class="fa-solid fa-file-export"></i> Export Selected
+                </button>
+            </div>
+
+            <div class="flex-grow overflow-y-auto pr-2 custom-scrollbar">
+                <table class="w-full text-sm text-left text-gray-500 dark:text-gray-400">
+                    <thead class="text-xs text-gray-700 uppercase bg-gray-50 dark:bg-gray-700 dark:text-gray-400 sticky top-0">
+                        <tr>
+                            <th scope="col" class="p-4 rounded-tl-lg">
+                                <div class="flex items-center">
+                                    <input id="checkbox-all" type="checkbox" class="w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 dark:focus:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" onclick="toggleAllCheckboxes(this)">
+                                </div>
+                            </th>
+                            <th scope="col" class="px-6 py-3">Nama Data</th>
+                            <th scope="col" class="px-6 py-3 text-right rounded-tr-lg">Aksi</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historyListBody">
+                        <!-- History Items will be injected here -->
+                    </tbody>
+                </table>
+                 <div id="emptyHistory" class="hidden text-center py-10">
+                    <p class="text-gray-400">Belum ada riwayat tersimpan.</p>
+                </div>
             </div>
         </div>
     </div>
@@ -870,6 +923,352 @@
             t.textContent = msg;
             t.className = "show";
             setTimeout(() => t.className = "", 3000);
+        }
+
+        // --- INDEXEDDB INFRASTRUCTURE ---
+        const DB_NAME = 'PintarPromosiDB';
+        const DB_VERSION = 1;
+        const STORE_NAME = 'history';
+
+        function openDB() {
+            return new Promise((resolve, reject) => {
+                const request = indexedDB.open(DB_NAME, DB_VERSION);
+
+                request.onupgradeneeded = (event) => {
+                    const db = event.target.result;
+                    if (!db.objectStoreNames.contains(STORE_NAME)) {
+                        db.createObjectStore(STORE_NAME, { keyPath: 'id' });
+                    }
+                };
+
+                request.onsuccess = (event) => {
+                    resolve(event.target.result);
+                };
+
+                request.onerror = (event) => {
+                    reject(event.target.error);
+                };
+            });
+        }
+
+        async function getAllItems() {
+            const db = await openDB();
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readonly');
+                const store = tx.objectStore(STORE_NAME);
+                const request = store.getAll();
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function addItem(item) {
+            const db = await openDB();
+
+            // Check for duplicates
+            const allItems = await getAllItems();
+            const existingItem = allItems.find(i =>
+                i.productName === item.productName &&
+                i.platform === item.platform &&
+                i.tone === item.tone &&
+                i.benefits === item.benefits &&
+                i.audience === item.audience &&
+                i.outputText === item.outputText
+            );
+
+            return new Promise((resolve, reject) => {
+                const tx = db.transaction(STORE_NAME, 'readwrite');
+                const store = tx.objectStore(STORE_NAME);
+
+                let request;
+                if (existingItem) {
+                    item.id = existingItem.id; // Keep ID
+                    request = store.put(item);
+                } else {
+                    request = store.add(item);
+                }
+
+                request.onsuccess = () => resolve(request.result);
+                request.onerror = () => reject(request.error);
+            });
+        }
+
+        async function deleteItem(id) {
+             const db = await openDB();
+             return new Promise((resolve, reject) => {
+                 const tx = db.transaction(STORE_NAME, 'readwrite');
+                 const store = tx.objectStore(STORE_NAME);
+                 const request = store.delete(id);
+
+                 request.onsuccess = () => resolve();
+                 request.onerror = () => reject(request.error);
+             });
+        }
+
+        // --- HISTORY LIST & INTERACTION ---
+        const historyModal = document.getElementById('historyModal');
+        const historyListBody = document.getElementById('historyListBody');
+        const emptyHistory = document.getElementById('emptyHistory');
+
+        function toggleHistoryModal(show) {
+            if (show) {
+                historyModal.classList.remove('hidden');
+                setTimeout(() => {
+                    historyModal.classList.remove('opacity-0');
+                    historyModal.querySelector('div').classList.remove('scale-95');
+                    historyModal.querySelector('div').classList.add('scale-100');
+                }, 10);
+                renderHistoryList();
+            } else {
+                historyModal.classList.add('opacity-0');
+                historyModal.querySelector('div').classList.remove('scale-100');
+                historyModal.querySelector('div').classList.add('scale-95');
+                setTimeout(() => {
+                    historyModal.classList.add('hidden');
+                }, 300);
+            }
+        }
+
+        function openHistoryModal() {
+            toggleHistoryModal(true);
+        }
+
+        async function renderHistoryList() {
+            try {
+                const items = await getAllItems();
+                historyListBody.innerHTML = '';
+
+                if (items.length === 0) {
+                    emptyHistory.classList.remove('hidden');
+                    document.getElementById('checkbox-all').disabled = true;
+                } else {
+                    emptyHistory.classList.add('hidden');
+                    document.getElementById('checkbox-all').disabled = false;
+
+                    // Sort by newest first
+                    items.sort((a, b) => new Date(b.createdAt) - new Date(a.createdAt));
+
+                    items.forEach(item => {
+                        const row = document.createElement('tr');
+                        row.className = "bg-white border-b dark:bg-gray-800 dark:border-gray-700 hover:bg-gray-50 dark:hover:bg-gray-600";
+
+                        const label = `${item.productName}-${item.platform}-${item.tone}`;
+
+                        row.innerHTML = `
+                            <td class="w-4 p-4">
+                                <div class="flex items-center">
+                                    <input type="checkbox" class="history-checkbox w-4 h-4 text-blue-600 bg-gray-100 border-gray-300 rounded focus:ring-blue-500 dark:focus:ring-blue-600 dark:ring-offset-gray-800 focus:ring-2 dark:bg-gray-700 dark:border-gray-600" value="${item.id}">
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 font-medium text-gray-900 dark:text-white whitespace-nowrap">
+                                <div class="flex flex-col">
+                                    <span class="text-sm font-semibold truncate max-w-[200px]" title="${label}">${label}</span>
+                                    <span class="text-xs text-gray-500">${new Date(item.createdAt).toLocaleDateString()}</span>
+                                </div>
+                            </td>
+                            <td class="px-6 py-4 text-right">
+                                <button onclick="loadHistoryItem(${item.id})" class="font-medium text-blue-600 dark:text-blue-500 hover:underline mr-3" title="Edit / Load">
+                                    <i class="fa-solid fa-edit"></i>
+                                </button>
+                                <button onclick="deleteHistoryItem(${item.id})" class="font-medium text-red-600 dark:text-red-500 hover:underline" title="Hapus">
+                                    <i class="fa-solid fa-trash"></i>
+                                </button>
+                            </td>
+                        `;
+                        historyListBody.appendChild(row);
+                    });
+                }
+            } catch (e) {
+                console.error("Render error:", e);
+                showToast("Gagal memuat riwayat.");
+            }
+        }
+
+        async function loadHistoryItem(id) {
+            try {
+                const items = await getAllItems();
+                const item = items.find(i => i.id === id);
+                if (!item) return;
+
+                // Load Data into Form
+                document.getElementById('productName').value = item.productName;
+                document.getElementById('benefits').value = item.benefits;
+                document.getElementById('audience').value = item.audience;
+                document.getElementById('platform').value = item.platform;
+                document.getElementById('tone').value = item.tone;
+
+                // Load Image if exists
+                if (item.image) {
+                    currentBase64Image = item.image;
+                    document.getElementById('imagePreview').src = `data:image/jpeg;base64,${item.image}`;
+                    document.getElementById('imagePreviewContainer').classList.remove('hidden');
+                    document.getElementById('uploadPrompt').classList.add('opacity-0');
+                } else {
+                    resetImageUpload();
+                }
+
+                // Load Output
+                updateUI(false, item.outputText, item.platform);
+
+                toggleHistoryModal(false);
+                showToast("Data dimuat! 🚀");
+            } catch (e) {
+                console.error("Load error:", e);
+            }
+        }
+
+        async function deleteHistoryItem(id) {
+            if (confirm("Yakin ingin menghapus item ini?")) {
+                await deleteItem(id);
+                renderHistoryList();
+                showToast("Item dihapus.");
+            }
+        }
+
+        function toggleAllCheckboxes(source) {
+            const checkboxes = document.querySelectorAll('.history-checkbox');
+            for(let i=0; i<checkboxes.length; i++) {
+                checkboxes[i].checked = source.checked;
+            }
+        }
+
+        // --- EXPORT & IMPORT ---
+        async function exportSelected() {
+            const checkboxes = document.querySelectorAll('.history-checkbox:checked');
+            if (checkboxes.length === 0) {
+                showToast("Pilih minimal satu item untuk di-export.");
+                return;
+            }
+
+            const ids = Array.from(checkboxes).map(cb => parseInt(cb.value));
+            const items = await getAllItems();
+            const selectedItems = items.filter(item => ids.includes(item.id));
+
+            let filename;
+            let dataToExport;
+
+            if (selectedItems.length === 1) {
+                const item = selectedItems[0];
+                filename = `${item.productName}-${item.platform}-${item.tone}.ppro`;
+                dataToExport = item;
+            } else {
+                const date = new Date();
+                const dateStr = `${String(date.getDate()).padStart(2, '0')}${String(date.getMonth()+1).padStart(2, '0')}${String(date.getFullYear()).slice(-2)}`;
+                filename = `data-pintarpromosi-${dateStr}.ppro`;
+                dataToExport = selectedItems;
+            }
+
+            // Sanitize filename
+            filename = filename.replace(/[^a-zA-Z0-9.\-_]/g, '_').replace(/_{2,}/g, '_');
+
+            const blob = new Blob([JSON.stringify(dataToExport, null, 2)], { type: 'application/json' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+
+            showToast("Berhasil di-export! 📦");
+        }
+
+        async function importData(inputElement) {
+            const file = inputElement.files[0];
+            if (!file) return;
+
+            const reader = new FileReader();
+            reader.onload = async (e) => {
+                try {
+                    const data = JSON.parse(e.target.result);
+                    let importedCount = 0;
+
+                    if (Array.isArray(data)) {
+                        // Multi items
+                        for (const item of data) {
+                            if (validateImportItem(item)) {
+                                item.id = Date.now() + Math.random(); // Ensure new ID
+                                item.createdAt = new Date().toISOString();
+                                await addItem(item);
+                                importedCount++;
+                            }
+                        }
+                    } else {
+                        // Single item
+                        if (validateImportItem(data)) {
+                             data.id = Date.now(); // Ensure new ID
+                             data.createdAt = new Date().toISOString();
+                             await addItem(data);
+                             importedCount++;
+                        }
+                    }
+
+                    if (importedCount > 0) {
+                        showToast(`${importedCount} data berhasil di-import! 📥`);
+                        renderHistoryList();
+                    } else {
+                        showToast("Format file tidak valid.");
+                    }
+                } catch (error) {
+                    console.error("Import error:", error);
+                    showToast("Gagal membaca file.");
+                } finally {
+                    inputElement.value = ''; // Reset input
+                }
+            };
+            reader.readAsText(file);
+        }
+
+        function validateImportItem(item) {
+            return item && item.productName && item.platform && item.outputText;
+        }
+
+        // --- SAVE FUNCTIONALITY ---
+        async function saveToDB() {
+            const productName = document.getElementById('productName').value.trim();
+            const benefits = document.getElementById('benefits').value;
+            const audience = document.getElementById('audience').value;
+            const platform = document.getElementById('platform').value;
+            const tone = document.getElementById('tone').value;
+            const outputText = document.getElementById('outputText').value;
+
+            // 1. Validation
+            if (!productName) {
+                showToast("Nama Produk wajib diisi sebelum menyimpan!");
+                document.getElementById('productName').focus();
+                document.getElementById('productName').classList.add('ring-2', 'ring-red-500');
+                setTimeout(() => document.getElementById('productName').classList.remove('ring-2', 'ring-red-500'), 2000);
+                return;
+            }
+
+            if (!outputText) {
+                showToast("Belum ada hasil copywriting untuk disimpan.");
+                return;
+            }
+
+            // 2. Prepare Data
+            const item = {
+                id: Date.now(), // timestamp as unique ID for new items (addItem logic handles updates)
+                productName,
+                benefits,
+                audience,
+                platform,
+                tone,
+                outputText,
+                image: currentBase64Image || null,
+                createdAt: new Date().toISOString()
+            };
+
+            // 3. Save
+            try {
+                await addItem(item);
+                showToast("Data berhasil disimpan! 💾");
+            } catch (error) {
+                console.error("Save error:", error);
+                showToast("Gagal menyimpan data.");
+            }
         }
     </script>
 </body>
