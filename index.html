@@ -292,6 +292,12 @@
                             <i class="fa-regular fa-file-lines text-purple-600 dark:text-purple-400 mr-2"></i> Hasil Copywriting
                         </h3>
                         <div class="flex gap-2">
+                            <button id="undoBtn" onclick="undo()" disabled class="text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-md transition flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed" title="Undo">
+                                <i class="fa-solid fa-rotate-left"></i>
+                            </button>
+                            <button id="redoBtn" onclick="redo()" disabled class="text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-md transition flex items-center gap-1 disabled:opacity-50 disabled:cursor-not-allowed" title="Redo">
+                                <i class="fa-solid fa-rotate-right"></i>
+                            </button>
                             <button onclick="copyText()" class="text-sm bg-gray-100 dark:bg-gray-700 hover:bg-gray-200 dark:hover:bg-gray-600 text-gray-700 dark:text-gray-300 px-3 py-1.5 rounded-md transition flex items-center gap-1" title="Salin Teks">
                                 <i class="fa-regular fa-copy"></i> Salin
                             </button>
@@ -563,6 +569,7 @@
                 const data = await response.json();
                 const aiText = data.candidates[0].content.parts[0].text;
                 updateUI(false, aiText, platform);
+                saveToHistory(aiText);
 
             } catch (error) {
                 console.error(error);
@@ -581,6 +588,7 @@
             setTimeout(() => {
                 const text = `🔥 Hai ${audience}! Udah tau belum ada ${productName}? \n\nProduk ini kece banget karena: ${benefits}.\n\nBuruan order sebelum kehabisan! Link di bio ya. #Recommended`;
                 updateUI(false, text, "Template Mode");
+                saveToHistory(text);
             }, 500);
         }
 
@@ -632,11 +640,53 @@
                     body: JSON.stringify({ contents: [{ parts: [{ text: `${prompt}\n\n${currentText}` }] }] })
                 });
                 const data = await response.json();
-                updateUI(false, data.candidates[0].content.parts[0].text);
+                const newText = data.candidates[0].content.parts[0].text;
+                updateUI(false, newText);
+                saveToHistory(newText);
             } catch (e) {
                 updateUI(false, currentText);
                 showToast("Gagal mengedit.");
             }
+        }
+
+        // --- HISTORY MANAGEMENT ---
+        let historyStack = [];
+        let historyIndex = -1;
+
+        function saveToHistory(text) {
+            // Remove future history if we branch off
+            if (historyIndex < historyStack.length - 1) {
+                historyStack = historyStack.slice(0, historyIndex + 1);
+            }
+            historyStack.push(text);
+            historyIndex++;
+            updateHistoryButtons();
+        }
+
+        function undo() {
+            if (historyIndex > 0) {
+                historyIndex--;
+                const text = historyStack[historyIndex];
+                document.getElementById('outputText').value = text;
+                updateHistoryButtons();
+            }
+        }
+
+        function redo() {
+            if (historyIndex < historyStack.length - 1) {
+                historyIndex++;
+                const text = historyStack[historyIndex];
+                document.getElementById('outputText').value = text;
+                updateHistoryButtons();
+            }
+        }
+
+        function updateHistoryButtons() {
+            const undoBtn = document.getElementById('undoBtn');
+            const redoBtn = document.getElementById('redoBtn');
+
+            undoBtn.disabled = historyIndex <= 0;
+            redoBtn.disabled = historyIndex >= historyStack.length - 1;
         }
 
         function showToast(msg) {
